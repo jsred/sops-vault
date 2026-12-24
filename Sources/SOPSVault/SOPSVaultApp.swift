@@ -3,6 +3,7 @@ import AppKit
 
 @main struct SOPSVaultApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @AppStorage("keepInMenuBar") private var keepInMenuBar = false
     @StateObject private var preferences: Preferences
     @StateObject private var model: VaultModel
     init() {
@@ -11,18 +12,17 @@ import AppKit
         let model = VaultModel(preferences: preferences)
         _model = StateObject(wrappedValue: model)
         OpenRequests.shared.handler = { [weak model] urls in model?.add(urls) }
-        UnsavedChanges.count = { [weak model] in model?.unsavedCount ?? 0 }
+        AppDelegate.model = model
     }
     var body: some Scene {
         Window("SOPS Vault", id: "vault") {
             VaultView(model: model)
                 .environmentObject(preferences)
                 .frame(minWidth: 900, minHeight: 590)
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in model.shutdown() }
-                .onChange(of: preferences.sopsPath) { _, _ in model.configurationChanged() }
-                .onChange(of: preferences.keyPath) { _, _ in model.configurationChanged() }
-                .onChange(of: preferences.useAuthentication) { _, _ in model.configurationChanged() }
         }
+        .onChange(of: preferences.sopsPath) { _, _ in model.configurationChanged() }
+        .onChange(of: preferences.keyPath) { _, _ in model.configurationChanged() }
+        .onChange(of: preferences.useAuthentication) { _, _ in model.configurationChanged() }
         .defaultSize(width: 1120, height: 730)
         .windowToolbarStyle(.unified)
         .commands {
@@ -37,11 +37,29 @@ import AppKit
                     .disabled(model.locked || model.busy || model.selectedFile == nil)
             }
         }
+        MenuBarExtra("SOPS Vault", systemImage: "key.horizontal.fill", isInserted: $keepInMenuBar) {
+            VaultMenu()
+        }
         Settings {
             SettingsView(model: model).environmentObject(preferences)
         }
     }
     private func chooseReferences() { ReferencePicker.show { model.add($0) } }
+}
+
+private struct VaultMenu: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Open SOPS Vault") {
+            NSApp.activate(ignoringOtherApps: true)
+            openWindow(id: "vault")
+        }
+        SettingsLink { Text("Settings…") }
+        Divider()
+        Button("Quit SOPS Vault") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
+    }
 }
 
 /// Buffers Finder/`open -a` requests that arrive before the model is ready (cold launch).
@@ -57,14 +75,16 @@ import AppKit
     }
 }
 
-@MainActor enum UnsavedChanges {
-    static var count: () -> Int = { 0 }
-}
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+    static weak var model: VaultModel?
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillTerminate(_ notification: Notification) {
+        Self.model?.shutdown()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
-            let count = UnsavedChanges.count()
+            let count = Self.model?.unsavedCount ?? 0
             guard count > 0 else { return .terminateNow }
             let alert = NSAlert()
             alert.messageText = count == 1 ? String(localized: "You have 1 unsaved change") : String(localized: "You have \(count) unsaved changes")
@@ -80,7 +100,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Never let AppKit serialize view state containing in-memory secrets.
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !UserDefaults.standard.bool(forKey: "keepInMenuBar")
+    }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { false }
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated { OpenRequests.shared.receive(urls) }

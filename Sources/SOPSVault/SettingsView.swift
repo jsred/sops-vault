@@ -1,4 +1,6 @@
 import SwiftUI
+import ServiceManagement
+import VaultCore
 
 struct SettingsView: View {
     @ObservedObject var model: VaultModel
@@ -7,6 +9,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $tab) {
             Form {
+                StartupSection()
                 Section {
                     HStack {
                         TextField("SOPS binary", text: $preferences.sopsPath, prompt: Text("Detect automatically"))
@@ -80,6 +83,43 @@ struct SettingsView: View {
         panel.canChooseDirectories = false; panel.canChooseFiles = true
         panel.showsHiddenFiles = true; panel.prompt = String(localized: "Choose")
         panel.begin { response in if response == .OK, let url = panel.url { completion(url) } }
+    }
+}
+
+private struct StartupSection: View {
+    @AppStorage("keepInMenuBar") private var keepInMenuBar = false
+    private let service = SMAppService.mainApp
+    @ViewState private var status = SMAppService.mainApp.status
+    @ViewState private var failure: String?
+
+    var body: some View {
+        Section {
+            Toggle("Open at Login", isOn: Binding(get: { status == .enabled }, set: update))
+            if status == .requiresApproval {
+                Text("Allow SOPS Vault in System Settings to open it at login.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Open Login Items…", action: SMAppService.openSystemSettingsLoginItems)
+            }
+            Toggle("Keep SOPS Vault in the menu bar when the window closes", isOn: $keepInMenuBar)
+        }
+        .onAppear { status = service.status }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            status = service.status
+        }
+        .alert("Couldn’t change Open at Login", isPresented: Binding(
+            get: { failure != nil }, set: { if !$0 { failure = nil } }
+        )) {} message: {
+            Text(verbatim: failure ?? "")
+        }
+    }
+
+    private func update(_ enabled: Bool) {
+        defer { status = service.status }
+        do {
+            try service.setEnabled(enabled, requestApproval: SMAppService.openSystemSettingsLoginItems)
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 }
 

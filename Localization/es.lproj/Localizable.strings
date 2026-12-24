@@ -221,3 +221,11 @@
 
 "Update Local Copy" = "Actualizar copia local";
 "Could not update the local copy. Check the connection, branch upstream, and that the repository has no local changes or diverging commits." = "No se pudo actualizar la copia local. Revisá la conexión, la rama de seguimiento y que el repositorio no tenga cambios locales ni commits divergentes.";
+"Open at Login" = "Abrir al iniciar sesión";
+"Allow SOPS Vault in System Settings to open it at login." = "Para que SOPS Vault se abra al iniciar sesión, habilitalo en Ajustes del Sistema.";
+"Open Login Items…" = "Abrir Ítems de inicio…";
+"Couldn’t change Open at Login" = "No se pudo cambiar «Abrir al iniciar sesión»";
+"Keep SOPS Vault in the menu bar when the window closes" = "Mantener SOPS Vault en la barra de menús al cerrar la ventana";
+"Open SOPS Vault" = "Abrir SOPS Vault";
+"Settings…" = "Ajustes…";
+"Quit SOPS Vault" = "Salir de SOPS Vault";

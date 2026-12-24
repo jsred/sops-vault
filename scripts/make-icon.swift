@@ -24,10 +24,10 @@ func render(_ size: Int) -> Data {
     shape.lineWidth = max(1, s / 256); shape.stroke()
     let config = NSImage.SymbolConfiguration(pointSize: rect.width * 0.5, weight: .semibold)
         .applying(.init(paletteColors: [.white]))
-    if let symbol = NSImage(systemSymbolName: "lock.shield.fill", accessibilityDescription: nil)?
+    if let symbol = NSImage(systemSymbolName: "key.horizontal.fill", accessibilityDescription: nil)?
         .withSymbolConfiguration(config) {
         let ratio = symbol.size.width / symbol.size.height
-        let height = rect.height * 0.56, width = height * ratio
+        let width = rect.width * 0.72, height = width / ratio
         symbol.draw(in: NSRect(x: (s - width) / 2, y: (s - height) / 2, width: width, height: height))
     }
     NSGraphicsContext.restoreGraphicsState()
